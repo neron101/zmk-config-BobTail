@@ -1,4 +1,9 @@
 #include "BobTail.dtsi"
+/* BobTail.dtsi の RC(row,col) 展開が終わった後に include する */
+#include <input/processors.dtsi>
+#include <input/processors/runtime-input-processor.dtsi>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <dt-bindings/zmk/input_transform.h>
 
 &default_transform {
     col-offset = <6>;
@@ -7,19 +12,11 @@
 &kscan0 {
         col-gpios
             = <&xiao_d 10 GPIO_ACTIVE_HIGH>
-            , <&xiao_d 9 GPIO_ACTIVE_HIGH> 
-            , <&xiao_d 8 GPIO_ACTIVE_HIGH> 
-            , <&xiao_d 7 GPIO_ACTIVE_HIGH> 
+            , <&xiao_d 9 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 8 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 7 GPIO_ACTIVE_HIGH>
             , <&gpio0 10 GPIO_ACTIVE_HIGH>
             ;
-};
-
-/ {
-    trackball_listener {
-        compatible = "zmk,input-listener";
-        device = <&trackball>;
-
-    };
 };
 
 &pinctrl {
@@ -51,13 +48,75 @@
     pinctrl-names = "default", "sleep";
     cs-gpios = <&gpio0 9 GPIO_ACTIVE_LOW>;
 
+    /* DYA Studio のトラックボールタブに対応した cormoran 版 PMW3610 ドライバー */
     trackball: trackball@0 {
         status = "okay";
-        compatible = "pixart,pmw3610";
+        compatible = "cormoran,pmw3610";
         reg = <0>;
         spi-max-frequency = <2000000>;
         irq-gpios = <&gpio0 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-        automouse-layer = <4>;
-        scroll-layers = <5>;
+        cpi = <600>;
+        evt-type = <INPUT_EV_REL>;
+        x-input-code = <INPUT_REL_X>;
+        y-input-code = <INPUT_REL_Y>;
+        settings-id = "trackball";
+    };
+};
+
+/* オートマウス: 元ファームと同じく Layer 4 (MOUSE)。DYA Studio から ON/OFF・時間を変更可 */
+&mouse_runtime_input_processor {
+    temp-layer-enabled;
+    temp-layer = <4>;
+    temp-layer-deactivation-delay-ms = <800>;
+};
+
+/* スクロール: Layer 5 (SCROLL) のみ有効 */
+&scroll_runtime_input_processor {
+    scale-multiplier = <1>;
+    scale-divisor = <16>;
+    active-layers = <0x00000020>;
+};
+
+/ {
+    trackball_listener: trackball_listener {
+        compatible = "zmk,input-listener";
+        device = <&trackball>;
+        /* 元ファームの ORIENTATION_180 相当（moNa2 の実機設定と同じ） */
+        input-processors =
+            <&zip_xy_transform INPUT_TRANSFORM_Y_INVERT>,
+            <&mouse_runtime_input_processor>;
+
+        scroller {
+            layers = <5>;
+            input-processors =
+                <&zip_xy_transform INPUT_TRANSFORM_X_INVERT>,
+                <&zip_xy_to_scroll_mapper>,
+                <&zip_scroll_transform INPUT_TRANSFORM_X_INVERT>,
+                <&scroll_runtime_input_processor>;
+        };
+    };
+
+    /* DYA Studio のキーマップ プレビューにトラックボールとエンコーダーを表示（見た目のみ） */
+    trackball_layout: trackball_layout {
+        compatible = "cormoran,physical-layout-trackball";
+        display-name = "Trackball";
+        size = <180>;
+        x = <950>;
+        y = <300>;
+        linked-device-identifiers = "mouse", "scroll";
+        linked-subsystems = "cormoran_rip", "cormoran_rip";
+    };
+
+    rotary_encoders_layout: rotary_encoders_layout {
+        compatible = "cormoran,physical-layout-rotary-encoders";
+        display-name = "Rotary Encoder";
+        encoders = <&encoder_left_layout>;
+    };
+
+    encoder_left_layout: encoder_left_layout {
+        compatible = "cormoran,physical-layout-rotary-encoder";
+        size = <80>;
+        x = <510>;
+        y = <10>;
     };
 };
