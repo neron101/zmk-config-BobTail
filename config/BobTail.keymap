@@ -1,4 +1,14 @@
+/* DYA Studio / ZMK Studio で Mod-Tap・Layer-Tap など全ビヘイビアを使えるようにする */
+#ifndef ZMK_BEHAVIORS_KEEP_ALL
+#define ZMK_BEHAVIORS_KEEP_ALL
+#endif
+
+/* pointing.h より先に定義する */
+#define ZMK_POINTING_DEFAULT_SCRL_VAL 80
+
 #include <behaviors.dtsi>
+#include <behaviors/runtime-sensor-rotate.dtsi>
+#include <behaviors/runtime_macro.dtsi>
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/keys.h>
 #include <dt-bindings/zmk/pointing.h>
@@ -7,35 +17,45 @@
 #define MOUSE 4
 #define SCROLL 5
 #define NUM 6
-#define ZMK_POINTING_DEFAULT_SCRL_VAL 80
-
 &mt {
     flavor = "balanced";
     quick-tap-ms = <0>;
 };
 
 / {
-    combos {
-        compatible = "zmk,combos";
+    /* コンボ（DYA Studio の「コンボ」タブから編集・追加できます） */
+    runtime_combo_defaults {
+        compatible = "cormoran,runtime-combo-defaults";
 
         shift_tab {
             bindings = <&kp LANG2>;
             key-positions = <12 13>;
+            display-name = "英数 (D+F)";
         };
 
         lang {
             bindings = <&kp LANG1>;
             key-positions = <18 19>;
+            display-name = "かな (J+K)";
         };
     };
 
     behaviors {
+        /* エンコーダー（DYA Studio から割り当て変更できる runtime sensor rotate） */
         encoder_msc_down_up: encoder_msc_down_up {
-            compatible = "zmk,behavior-sensor-rotate";
-            label = "ENCODER_MSC_DOWN_UP";
+            compatible = "zmk,behavior-runtime-sensor-rotate";
             #sensor-binding-cells = <0>;
-            bindings = <&msc SCRL_UP>,<&msc SCRL_DOWN>;
             tap-ms = <20>;
+            cw-binding = <&msc SCRL_UP>;
+            ccw-binding = <&msc SCRL_DOWN>;
+        };
+
+        encoder_tab: encoder_tab {
+            compatible = "zmk,behavior-runtime-sensor-rotate";
+            #sensor-binding-cells = <0>;
+            tap-ms = <20>;
+            cw-binding = <&kp LC(PAGE_UP)>;
+            ccw-binding = <&kp LC(PAGE_DOWN)>;
         };
     };
 
@@ -80,7 +100,7 @@
 &trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                          &trans
             >;
 
-            sensor-bindings = <&inc_dec_kp LC(PAGE_UP) LC(PAGE_DOWN)>;
+            sensor-bindings = <&encoder_tab>;
         };
 
         MOUSE {
